@@ -135,6 +135,14 @@ describe('demo store', () => {
     const ownerJourney = demoJourney(1, '2026-03-01');
     assert.ok(!('error' in ownerJourney));
     assert.equal(ownerJourney.nodes.find((n) => n.id === currentId)?.status, 'done');
+
+    setDemoIdentity('alex');
+    const rejoined = demoAcceptInvite(DEMO_JOIN_CODE);
+    assert.ok(!('error' in rejoined));
+    assert.equal(demoCurrentTimeline().status, 'ready');
+    const rejoinedJourney = demoJourney(1, '2026-03-01');
+    assert.ok(!('error' in rejoinedJourney));
+    assert.equal(rejoinedJourney.nodes.find((n) => n.id === currentId)?.status, 'done');
   });
 
   test('date change updates the wedding', () => {

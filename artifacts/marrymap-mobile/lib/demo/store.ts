@@ -271,8 +271,15 @@ export function demoAcceptInvite(code: string): { weddingId: number } | { error:
 
   // Pre-seeded partner join: no prior wedding required.
   if (cleaned === DEMO_JOIN_CODE) {
-    if (state.wedding && state.status !== 'none') {
+    if (identityIsMember()) {
       return { error: 'You already have a wedding plan', status: 409 };
+    }
+    // Alex left earlier: rejoin the retained plan instead of wiping Sam's work.
+    if (state.wedding && state.status !== 'none') {
+      state.wedding.partnerId = ALEX.id;
+      state.invite = null;
+      state.identity = 'alex';
+      return { weddingId: state.wedding.id };
     }
     const weddingId = 1;
     const seeded = seedMilestones(100);
