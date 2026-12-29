@@ -15,7 +15,7 @@ localPort = 18217
 run = "pnpm --filter @workspace/marrymap-mobile run dev"
 
 [services.production]
-build = [ "pnpm", "--filter", "@workspace/marrymap-mobile", "run", "build" ]
+build = [ "pnpm", "--filter", "@workspace/marrymap-mobile", "run", "build:native" ]
 run = [ "pnpm", "--filter", "@workspace/marrymap-mobile", "run", "serve" ]
 
 [services.env]

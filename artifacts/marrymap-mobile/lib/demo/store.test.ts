@@ -11,9 +11,11 @@ import {
   demoJourney,
   demoMembers,
   demoPatchWedding,
+  demoRemoveMember,
   demoSwitchPartnerView,
   demoUpdateMilestone,
   resetDemoState,
+  setDemoIdentity,
 } from './store.ts';
 
 describe('demo store', () => {
@@ -88,6 +90,59 @@ describe('demo store', () => {
     const joined = demoAcceptInvite(DEMO_JOIN_CODE);
     assert.ok(!('error' in joined));
     assert.equal(demoCurrentTimeline().status, 'ready');
+  });
+
+  test('undecided date is preserved on generate', () => {
+    const created = demoGenerate({
+      weddingDate: null,
+      city: 'Denver',
+      guestCount: 40,
+      style: 'intimate',
+    });
+    demoForceReady();
+    const current = demoCurrentTimeline();
+    assert.equal(current.wedding?.weddingDate, null);
+    const journey = demoJourney(created.weddingId, '2026-03-01');
+    assert.ok(!('error' in journey));
+    assert.equal(journey.weddingDate, null);
+    assert.equal(journey.daysToGo, null);
+  });
+
+  test('partner leaving keeps the owner plan', () => {
+    demoGenerate({
+      weddingDate: '2027-06-12',
+      city: 'Portland',
+      guestCount: 70,
+      style: 'standard',
+    });
+    demoForceReady();
+    demoCreateInvite(1);
+    const switched = demoSwitchPartnerView();
+    assert.ok('ok' in switched);
+
+    const journey = demoJourney(1, '2026-03-01');
+    assert.ok(!('error' in journey));
+    const currentId = journey.currentMilestoneId!;
+    demoUpdateMilestone(1, currentId, { status: 'done' }, '2026-03-01');
+
+    const left = demoRemoveMember(1, 2);
+    assert.ok(!('error' in left));
+    assert.equal(demoCurrentTimeline().status, 'none');
+
+    setDemoIdentity('sam');
+    const ownerView = demoCurrentTimeline();
+    assert.equal(ownerView.status, 'ready');
+    const ownerJourney = demoJourney(1, '2026-03-01');
+    assert.ok(!('error' in ownerJourney));
+    assert.equal(ownerJourney.nodes.find((n) => n.id === currentId)?.status, 'done');
+
+    setDemoIdentity('alex');
+    const rejoined = demoAcceptInvite(DEMO_JOIN_CODE);
+    assert.ok(!('error' in rejoined));
+    assert.equal(demoCurrentTimeline().status, 'ready');
+    const rejoinedJourney = demoJourney(1, '2026-03-01');
+    assert.ok(!('error' in rejoinedJourney));
+    assert.equal(rejoinedJourney.nodes.find((n) => n.id === currentId)?.status, 'done');
   });
 
   test('date change updates the wedding', () => {

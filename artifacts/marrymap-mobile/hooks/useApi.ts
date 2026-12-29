@@ -16,13 +16,18 @@ export type ApiResult<T> =
  * entirely in-memory and never touch Clerk or the network.
  */
 export function useApi() {
-  const { getToken } = useAppSession();
+  const { getToken, demo } = useAppSession();
 
   async function apiFetch<T = unknown>(
     path: string,
     options: RequestInit = {},
   ): Promise<ApiResult<T>> {
-    if (isDemoMode) return demoFetch<T>(path, options);
+    if (isDemoMode) {
+      const result = await demoFetch<T>(path, options);
+      // Joining as Alex changes the store identity; keep the navbar/banner in step.
+      if (result.ok && path.split('?')[0] === '/invites/accept') demo?.syncFromStore();
+      return result;
+    }
 
     const token = await getToken();
     const url = `${apiBase}${path}`;

@@ -11,7 +11,7 @@ export default function HomeLayout() {
   useEffect(() => {
     if (isDemoMode) return;
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { setAuthTokenGetter } = require('@workspace/api-client-react') as {
+    const { setAuthTokenGetter } = require('@/lib/apiClient') as {
       setAuthTokenGetter: (getter: () => Promise<string | null>) => void;
     };
     setAuthTokenGetter(() => getToken());

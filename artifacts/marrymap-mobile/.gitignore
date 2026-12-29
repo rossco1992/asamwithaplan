@@ -8,6 +8,8 @@ node_modules/
 dist/
 dist-demo/
 dist-pwa/
+package-lock.json
+
 web-build/
 expo-env.d.ts
 
