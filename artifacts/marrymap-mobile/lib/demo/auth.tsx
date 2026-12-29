@@ -4,7 +4,13 @@
  */
 
 import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
-import { currentUser, resetDemoState, setDemoIdentity, type DemoIdentity } from '@/lib/demo/store';
+import {
+  currentUser,
+  getDemoIdentity,
+  resetDemoState,
+  setDemoIdentity,
+  type DemoIdentity,
+} from '@/lib/demo/store';
 
 export interface DemoUser {
   firstName: string;
@@ -19,6 +25,8 @@ interface DemoAuthValue {
   signOut: () => Promise<void>;
   enterDemo: () => void;
   switchIdentity: (identity: DemoIdentity) => void;
+  /** Pull React session from the in-memory store after a join or leave. */
+  syncFromStore: () => void;
   bump: () => void;
 }
 
@@ -67,6 +75,11 @@ export function DemoAuthProvider({ children }: { children: React.ReactNode }) {
     [bump],
   );
 
+  const syncFromStore = useCallback(() => {
+    setIdentity(getDemoIdentity());
+    bump();
+  }, [bump]);
+
   const value = useMemo<DemoAuthValue>(
     () => ({
       isSignedIn,
@@ -75,11 +88,12 @@ export function DemoAuthProvider({ children }: { children: React.ReactNode }) {
       signOut,
       enterDemo,
       switchIdentity,
+      syncFromStore,
       bump,
     }),
     // nonce forces user refresh after store identity changes
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [isSignedIn, identity, signOut, enterDemo, switchIdentity, bump, nonce],
+    [isSignedIn, identity, signOut, enterDemo, switchIdentity, syncFromStore, bump, nonce],
   );
 
   return <DemoAuthContext.Provider value={value}>{children}</DemoAuthContext.Provider>;

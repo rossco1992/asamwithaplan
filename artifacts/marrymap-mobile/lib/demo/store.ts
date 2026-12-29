@@ -197,6 +197,13 @@ function ensureGeneratingReady(): void {
   }
 }
 
+/** True when the selected demo identity still belongs to the shared plan. */
+function identityIsMember(): boolean {
+  if (!state.wedding || state.status === 'none') return false;
+  const you = currentUser();
+  return you.id === state.wedding.ownerId || you.id === state.wedding.partnerId;
+}
+
 export function demoUserMe(): { id: number; firstName: string } {
   return currentUser();
 }
@@ -208,7 +215,7 @@ export function demoCurrentTimeline(): {
   wedding?: DemoWedding;
 } {
   ensureGeneratingReady();
-  if (state.status === 'none' || !state.wedding) return { status: 'none' };
+  if (!identityIsMember() || !state.wedding) return { status: 'none' };
   if (state.status === 'generating') return { status: 'generating', weddingId: state.wedding.id };
   return {
     status: 'ready',
@@ -224,7 +231,7 @@ export function demoTimelineById(weddingId: number): {
   wedding?: DemoWedding;
 } | null {
   ensureGeneratingReady();
-  if (!state.wedding || state.wedding.id !== weddingId) return null;
+  if (!identityIsMember() || !state.wedding || state.wedding.id !== weddingId) return null;
   if (state.status === 'generating') return { status: 'generating' };
   return { status: 'ready', timeline: state.timeline!, wedding: state.wedding };
 }
@@ -239,7 +246,8 @@ export function demoGenerate(input: {
   const seeded = seedMilestones(100);
   state.wedding = {
     id: weddingId,
-    weddingDate: input.weddingDate ?? defaultWeddingDate(),
+    // Keep an explicit "not decided yet" so the map can show the no-date journey.
+    weddingDate: input.weddingDate,
     city: input.city,
     guestCount: input.guestCount,
     style: input.style,
@@ -304,7 +312,7 @@ export function demoAcceptInvite(code: string): { weddingId: number } | { error:
 }
 
 export function demoMembers(weddingId: number): Couple | { error: string; status: number } {
-  if (!state.wedding || state.wedding.id !== weddingId) {
+  if (!identityIsMember() || !state.wedding || state.wedding.id !== weddingId) {
     return { error: 'Wedding not found', status: 404 };
   }
   const you = currentUser();
@@ -334,7 +342,7 @@ export function demoMembers(weddingId: number): Couple | { error: string; status
 }
 
 export function demoCreateInvite(weddingId: number): Invite | { error: string; status: number } {
-  if (!state.wedding || state.wedding.id !== weddingId) {
+  if (!identityIsMember() || !state.wedding || state.wedding.id !== weddingId) {
     return { error: 'Wedding not found', status: 404 };
   }
   if (currentUser().id !== state.wedding.ownerId) {
@@ -349,7 +357,7 @@ export function demoCreateInvite(weddingId: number): Invite | { error: string; s
 }
 
 export function demoCancelInvite(weddingId: number): { ok: true } | { error: string; status: number } {
-  if (!state.wedding || state.wedding.id !== weddingId) {
+  if (!identityIsMember() || !state.wedding || state.wedding.id !== weddingId) {
     return { error: 'Wedding not found', status: 404 };
   }
   state.invite = null;
@@ -360,22 +368,17 @@ export function demoRemoveMember(
   weddingId: number,
   memberId: number,
 ): { ok: true } | { error: string; status: number } {
-  if (!state.wedding || state.wedding.id !== weddingId) {
+  if (!identityIsMember() || !state.wedding || state.wedding.id !== weddingId) {
     return { error: 'Wedding not found', status: 404 };
   }
   const you = currentUser();
-  // Partner leaving, or owner removing partner.
+  // Partner leaving, or owner removing partner. The shared plan stays with Sam.
   if (memberId === ALEX.id && state.wedding.partnerId === ALEX.id) {
-    state.wedding.partnerId = null;
-    if (you.id === ALEX.id) {
-      // Left the plan — clear local wedding for this identity.
-      state.wedding = null;
-      state.timeline = null;
-      state.status = 'none';
-      state.milestones = [];
-      state.invite = null;
-      state.identity = 'sam';
+    if (you.id !== ALEX.id && you.id !== state.wedding.ownerId) {
+      return { error: 'Member not found', status: 404 };
     }
+    state.wedding.partnerId = null;
+    state.invite = null;
     return { ok: true };
   }
   if (memberId === SAM.id) {
@@ -388,7 +391,7 @@ export function demoPatchWedding(
   weddingId: number,
   weddingDate: string | null,
 ): { wedding: { weddingDate: string | null } } | { error: string; status: number } {
-  if (!state.wedding || state.wedding.id !== weddingId) {
+  if (!identityIsMember() || !state.wedding || state.wedding.id !== weddingId) {
     return { error: 'Wedding not found', status: 404 };
   }
   state.wedding.weddingDate = weddingDate;
@@ -396,7 +399,7 @@ export function demoPatchWedding(
 }
 
 export function demoJourney(weddingId: number, today = localToday()) {
-  if (!state.wedding || state.wedding.id !== weddingId) {
+  if (!identityIsMember() || !state.wedding || state.wedding.id !== weddingId) {
     return { error: 'Wedding not found', status: 404 } as const;
   }
   return buildJourney(state.milestones, state.wedding.weddingDate, today);
@@ -407,7 +410,7 @@ export function demoDatePreview(
   weddingDate: string | null,
   today = localToday(),
 ): DatePreview | { error: string; status: number } {
-  if (!state.wedding || state.wedding.id !== weddingId) {
+  if (!identityIsMember() || !state.wedding || state.wedding.id !== weddingId) {
     return { error: 'Wedding not found', status: 404 };
   }
   const preview = previewDateChange(
@@ -441,7 +444,7 @@ export function demoAddMilestone(
   input: { title: string; notes?: string; when: When },
   today = localToday(),
 ) {
-  if (!state.wedding || state.wedding.id !== weddingId) {
+  if (!identityIsMember() || !state.wedding || state.wedding.id !== weddingId) {
     return { error: 'Wedding not found', status: 404 } as const;
   }
   const customCount = state.milestones.filter((m) => m.isCustom).length;
@@ -468,7 +471,7 @@ export function demoUpdateMilestone(
   patch: { status?: MilestoneStatus; title?: string; notes?: string | null; when?: When },
   today = localToday(),
 ) {
-  if (!state.wedding || state.wedding.id !== weddingId) {
+  if (!identityIsMember() || !state.wedding || state.wedding.id !== weddingId) {
     return { error: 'Wedding not found', status: 404 } as const;
   }
   const milestone = state.milestones.find((m) => m.id === milestoneId);
@@ -481,7 +484,7 @@ export function demoUpdateMilestone(
 }
 
 export function demoDeleteMilestone(weddingId: number, milestoneId: number, today = localToday()) {
-  if (!state.wedding || state.wedding.id !== weddingId) {
+  if (!identityIsMember() || !state.wedding || state.wedding.id !== weddingId) {
     return { error: 'Wedding not found', status: 404 } as const;
   }
   const milestone = state.milestones.find((m) => m.id === milestoneId);
@@ -499,7 +502,7 @@ export function demoAddTask(
   title: string,
   today = localToday(),
 ) {
-  if (!state.wedding || state.wedding.id !== weddingId) {
+  if (!identityIsMember() || !state.wedding || state.wedding.id !== weddingId) {
     return { error: 'Wedding not found', status: 404 } as const;
   }
   const milestone = state.milestones.find((m) => m.id === milestoneId);
@@ -518,7 +521,7 @@ export function demoUpdateTask(
   patch: { done?: boolean; title?: string },
   today = localToday(),
 ) {
-  if (!state.wedding || state.wedding.id !== weddingId) {
+  if (!identityIsMember() || !state.wedding || state.wedding.id !== weddingId) {
     return { error: 'Wedding not found', status: 404 } as const;
   }
   const milestone = state.milestones.find((m) => m.id === milestoneId);
@@ -536,7 +539,7 @@ export function demoDeleteTask(
   taskId: number,
   today = localToday(),
 ) {
-  if (!state.wedding || state.wedding.id !== weddingId) {
+  if (!identityIsMember() || !state.wedding || state.wedding.id !== weddingId) {
     return { error: 'Wedding not found', status: 404 } as const;
   }
   const milestone = state.milestones.find((m) => m.id === milestoneId);
@@ -553,6 +556,11 @@ export function demoSwitchPartnerView(): { ok: true; identity: DemoIdentity } | 
   if (!state.wedding) {
     return { error: 'Start or join a plan first' };
   }
+  // After Alex leaves, returning to Sam should restore the owner's plan.
+  if (state.identity === 'alex') {
+    state.identity = 'sam';
+    return { ok: true, identity: 'sam' };
+  }
   if (!state.wedding.partnerId) {
     if (!state.invite) {
       return { error: 'Create an invite from the couple sheet, or join with DEMOJOIN' };
@@ -560,6 +568,6 @@ export function demoSwitchPartnerView(): { ok: true; identity: DemoIdentity } | 
     state.wedding.partnerId = ALEX.id;
     state.invite = null;
   }
-  state.identity = state.identity === 'sam' ? 'alex' : 'sam';
-  return { ok: true, identity: state.identity };
+  state.identity = 'alex';
+  return { ok: true, identity: 'alex' };
 }
