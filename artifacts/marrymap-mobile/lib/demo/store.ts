@@ -50,17 +50,22 @@ interface PendingInvite {
   weddingId: number;
 }
 
+/** Mirrors api-server MAX_TIMELINE_RETRIES for the preview retry button. */
+export const DEMO_MAX_TIMELINE_RETRIES = 10;
+
 interface DemoState {
   identity: DemoIdentity;
   wedding: DemoWedding | null;
   timeline: DemoTimeline | null;
-  /** 'none' | 'generating' | 'ready' */
-  status: 'none' | 'generating' | 'ready';
+  /** 'none' | 'generating' | 'ready' | 'failed' */
+  status: 'none' | 'generating' | 'ready' | 'failed';
   milestones: DemoMilestone[];
   invite: PendingInvite | null;
   nextMilestoneId: number;
   nextTaskId: number;
   generatingUntil: number | null;
+  retryCount: number;
+  generationError: string | null;
 }
 
 const SAM = { id: 1, firstName: 'Sam' };
@@ -161,6 +166,8 @@ function createInitialState(): DemoState {
     nextMilestoneId: 100,
     nextTaskId: 1000,
     generatingUntil: null,
+    retryCount: 0,
+    generationError: null,
   };
 }
 
@@ -175,7 +182,18 @@ export function demoForceReady(): void {
   if (state.status === 'generating') {
     state.status = 'ready';
     state.generatingUntil = null;
+    state.generationError = null;
   }
+}
+
+/** Demo/browser helper: mark Sam's plan as failed so retry UI can be exercised. */
+export function demoForceFail(error = 'provider timeout'): void {
+  if (!state.wedding || state.status === 'none') return;
+  state.status = 'failed';
+  state.generatingUntil = null;
+  state.generationError = error;
+  // Keep the sample timeline around so retry can "succeed" into ready.
+  if (!state.timeline) state.timeline = sampleTimeline(state.wedding.id);
 }
 
 export function getDemoIdentity(): DemoIdentity {
@@ -213,10 +231,25 @@ export function demoCurrentTimeline(): {
   weddingId?: number;
   timeline?: DemoTimeline;
   wedding?: DemoWedding;
+  retriesRemaining?: number;
+  retriesUsed?: number;
+  error?: string | null;
 } {
   ensureGeneratingReady();
   if (!identityIsMember() || !state.wedding) return { status: 'none' };
-  if (state.status === 'generating') return { status: 'generating', weddingId: state.wedding.id };
+  if (state.status === 'generating') {
+    return { status: 'generating', weddingId: state.wedding.id, wedding: state.wedding };
+  }
+  if (state.status === 'failed') {
+    return {
+      status: 'failed',
+      weddingId: state.wedding.id,
+      wedding: state.wedding,
+      retriesRemaining: Math.max(0, DEMO_MAX_TIMELINE_RETRIES - state.retryCount),
+      retriesUsed: state.retryCount,
+      error: state.generationError,
+    };
+  }
   return {
     status: 'ready',
     weddingId: state.wedding.id,
@@ -229,11 +262,47 @@ export function demoTimelineById(weddingId: number): {
   status: string;
   timeline?: DemoTimeline;
   wedding?: DemoWedding;
+  weddingId?: number;
+  retriesRemaining?: number;
+  retriesUsed?: number;
+  error?: string | null;
 } | null {
   ensureGeneratingReady();
   if (!identityIsMember() || !state.wedding || state.wedding.id !== weddingId) return null;
-  if (state.status === 'generating') return { status: 'generating' };
+  if (state.status === 'generating') {
+    return { status: 'generating', weddingId: state.wedding.id, wedding: state.wedding };
+  }
+  if (state.status === 'failed') {
+    return {
+      status: 'failed',
+      weddingId: state.wedding.id,
+      wedding: state.wedding,
+      retriesRemaining: Math.max(0, DEMO_MAX_TIMELINE_RETRIES - state.retryCount),
+      retriesUsed: state.retryCount,
+      error: state.generationError,
+    };
+  }
   return { status: 'ready', timeline: state.timeline!, wedding: state.wedding };
+}
+
+export function demoRetryTimeline(weddingId: number):
+  | { weddingId: number; status: string }
+  | { error: string; status: number } {
+  if (!identityIsMember() || !state.wedding || state.wedding.id !== weddingId) {
+    return { error: 'Wedding not found', status: 404 };
+  }
+  if (state.status !== 'failed') {
+    return { error: 'Timeline is not in a failed state', status: 409 };
+  }
+  if (state.retryCount >= DEMO_MAX_TIMELINE_RETRIES) {
+    return { error: 'Maximum retries reached. Please contact support.', status: 429 };
+  }
+  state.retryCount += 1;
+  state.status = 'generating';
+  state.generationError = null;
+  // Short flash then ready — same path as a successful generate.
+  state.generatingUntil = Date.now() + 800;
+  return { weddingId, status: 'generating' };
 }
 
 export function demoGenerate(input: {
@@ -263,6 +332,8 @@ export function demoGenerate(input: {
   // Brief generating flash so the real UI path is exercised.
   state.status = 'generating';
   state.generatingUntil = Date.now() + 1200;
+  state.retryCount = 0;
+  state.generationError = null;
   return { weddingId, status: 'generating' };
 }
 

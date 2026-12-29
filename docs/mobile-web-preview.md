@@ -48,11 +48,19 @@ etc.). Deep links need an SPA fallback to `index.html`.
 3. Use **View as Alex** in the demo banner, or sign out and join with
    `DEMOJOIN` / the invite code from a fresh preview session.
 
+## Trying a failed AI plan
+
+The journey map opens as soon as a wedding exists; only **Sam's plan** waits
+on AI. In the preview banner, tap **Break plan**, then open **Sam's plan** to
+see the failure state and **Try again** (calls the same `/timelines/:id/retry`
+path as production).
+
 ## What this preview does not cover
 
 - Native push reminders (`expo-notifications`) — unsupported on web
 - Real Clerk sign-in / SSO
-- AI timeline generation (OpenAI) — sample week-by-week tasks are fixed
+- Live OpenAI generation — sample week-by-week tasks are fixed (failure/retry
+  UI is simulated via **Break plan**)
 - Quote comparison and PDF upload
 - Persistence across reloads beyond the current tab session
 - Talking to the real API or database

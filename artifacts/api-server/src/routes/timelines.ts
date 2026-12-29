@@ -69,10 +69,13 @@ async function sendTimelineState(
   const weddingId = wedding.id;
   const status = wedding.generationStatus;
 
+  // Always include the wedding so the app can open the journey map without
+  // waiting on AI — the map is template-based; only Sam's plan needs the timeline.
   if (status === "failed") {
     res.status(200).json({
       status: "failed",
       weddingId,
+      wedding,
       retriesRemaining: Math.max(0, MAX_TIMELINE_RETRIES - wedding.retryCount),
       retriesUsed: wedding.retryCount,
       error: wedding.generationError ?? null,
@@ -81,7 +84,7 @@ async function sendTimelineState(
   }
 
   if (status === "generating") {
-    res.status(202).json({ status: "generating", weddingId });
+    res.status(202).json({ status: "generating", weddingId, wedding });
     return;
   }
 
@@ -93,7 +96,7 @@ async function sendTimelineState(
 
   if (timelines.length === 0) {
     // Status may be committed just before the timeline row is visible.
-    res.status(202).json({ status: "generating", weddingId });
+    res.status(202).json({ status: "generating", weddingId, wedding });
     return;
   }
 

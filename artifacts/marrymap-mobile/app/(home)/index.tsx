@@ -21,24 +21,28 @@ import { DemoBanner } from '@/components/DemoBanner';
 import { cancelMilestoneReminders } from '@/hooks/useReminders';
 import { initialsFor } from '@/lib/journey';
 import { isDemoMode } from '@/lib/demo/isDemo';
+import {
+  planFromTimelineResponse,
+  type PlanStatus,
+  type TimelineApiPayload,
+  type TimelineData,
+  type WeddingData,
+} from '@/lib/planStatus';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
+
+// Re-export types other screens still import from here.
+export type { TimelineData, TimelineTask, TimelineWeek, WeddingData } from '@/lib/planStatus';
 
 // Earlier builds kept the wedding ID on the device. The server now says which
 // plan you're in, so a partner who joins on their own phone lands in it too.
 const LEGACY_WEDDING_ID_KEY = 'sam_wedding_id';
 
-export interface TimelineTask { title: string; priority: 'urgent' | 'this-week' | 'upcoming'; }
-export interface TimelineWeek { weekLabel: string; phase: string; tasks: TimelineTask[]; }
-export interface TimelineData { id: number; weddingId: number; generatedAt: string; tasks: TimelineWeek[]; }
-export interface WeddingData { id: number; weddingDate: string | null; city: string; guestCount: number; style: string; }
-
 type ScreenState =
   | { kind: 'loading' }
   | { kind: 'form' }
   | { kind: 'join' }
-  | { kind: 'generating'; weddingId: number }
-  | { kind: 'ready'; timeline: TimelineData; wedding: WeddingData };
+  | { kind: 'active'; wedding: WeddingData; plan: PlanStatus };
 
 export default function HomeScreen() {
   const colors = useColors();
@@ -47,6 +51,17 @@ export default function HomeScreen() {
   const router = useRouter();
   const { apiFetch } = useApi();
   const [state, setState] = useState<ScreenState>({ kind: 'loading' });
+  const [retrying, setRetrying] = useState(false);
+
+  const applyPayload = useCallback((data: TimelineApiPayload) => {
+    const resolved = planFromTimelineResponse(data);
+    if (resolved) {
+      setState({ kind: 'active', wedding: resolved.wedding, plan: resolved.plan });
+      return true;
+    }
+    setState({ kind: 'form' });
+    return false;
+  }, []);
 
   // Provision the DB user, then load the plan they started or joined.
   useEffect(() => {
@@ -59,24 +74,13 @@ export default function HomeScreen() {
       });
       AsyncStorage.removeItem(LEGACY_WEDDING_ID_KEY).catch(() => {});
 
-      const result = await apiFetch<{
-        status: string;
-        weddingId?: number;
-        timeline?: TimelineData;
-        wedding?: WeddingData;
-      }>('/timelines/current');
+      const result = await apiFetch<TimelineApiPayload>('/timelines/current');
       if (cancelled) return;
       if (!result.ok) {
         setState({ kind: 'form' });
         return;
       }
-      if (result.data.status === 'ready' && result.data.timeline && result.data.wedding) {
-        setState({ kind: 'ready', timeline: result.data.timeline, wedding: result.data.wedding });
-      } else if (result.data.weddingId) {
-        setState({ kind: 'generating', weddingId: result.data.weddingId });
-      } else {
-        setState({ kind: 'form' });
-      }
+      applyPayload(result.data);
     };
 
     init();
@@ -84,30 +88,61 @@ export default function HomeScreen() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Poll when generating
+  // Poll while Sam's plan is still generating; the map is already open.
   useEffect(() => {
-    if (state.kind !== 'generating') return;
-    const { weddingId } = state;
+    if (state.kind !== 'active' || state.plan.kind !== 'generating') return;
+    const weddingId = state.wedding.id;
     const interval = setInterval(async () => {
-      const result = await apiFetch<{ status: string; timeline?: TimelineData; wedding?: WeddingData }>(
-        `/timelines/${weddingId}`
-      );
+      const result = await apiFetch<TimelineApiPayload>(`/timelines/${weddingId}`);
       if (!result.ok) return;
-      if (result.data.status === 'ready' && result.data.timeline && result.data.wedding) {
-        setState({ kind: 'ready', timeline: result.data.timeline, wedding: result.data.wedding });
-      }
+      const resolved = planFromTimelineResponse(result.data);
+      if (!resolved) return;
+      setState({ kind: 'active', wedding: resolved.wedding, plan: resolved.plan });
     }, 3000);
     return () => clearInterval(interval);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state]);
+  }, [state.kind === 'active' ? state.wedding.id : null, state.kind === 'active' ? state.plan.kind : null]);
 
-  const handleFormSubmit = useCallback((weddingId: number) => {
-    setState({ kind: 'generating', weddingId });
-  }, []);
+  const handleFormSubmit = useCallback(async (weddingId: number) => {
+    // Leave the form immediately; open the map as soon as wedding details land.
+    setState({ kind: 'loading' });
+    const result = await apiFetch<TimelineApiPayload>(`/timelines/${weddingId}`);
+    if (result.ok && applyPayload(result.data)) return;
+    // Fallback if the GET is briefly empty: keep a generating stub until poll lands.
+    setState({
+      kind: 'active',
+      wedding: { id: weddingId, weddingDate: null, city: '', guestCount: 0, style: 'standard' },
+      plan: { kind: 'generating' },
+    });
+  }, [apiFetch, applyPayload]);
+
+  const handleRetryPlan = useCallback(async () => {
+    if (state.kind !== 'active' || state.plan.kind !== 'failed') return;
+    setRetrying(true);
+    try {
+      const result = await apiFetch<{ weddingId: number; status: string }>(
+        `/timelines/${state.wedding.id}/retry`,
+        { method: 'POST' },
+      );
+      if (!result.ok) {
+        // Stay on failed; refresh retriesRemaining if the server says so.
+        const current = await apiFetch<TimelineApiPayload>(`/timelines/${state.wedding.id}`);
+        if (current.ok) applyPayload(current.data);
+        return;
+      }
+      setState({
+        kind: 'active',
+        wedding: state.wedding,
+        plan: { kind: 'generating' },
+      });
+    } finally {
+      setRetrying(false);
+    }
+  }, [state, apiFetch, applyPayload]);
 
   const handleWeddingDateChange = useCallback((weddingDate: string | null) => {
     setState((current) =>
-      current.kind === 'ready' ? { ...current, wedding: { ...current.wedding, weddingDate } } : current,
+      current.kind === 'active' ? { ...current, wedding: { ...current.wedding, weddingDate } } : current,
     );
   }, []);
 
@@ -120,35 +155,24 @@ export default function HomeScreen() {
     router.replace('/(auth)/sign-in');
   }, [signOut, router]);
 
-  // After demo identity switches (Sam ↔ Alex), reload the plan for that person.
+  // After demo identity switches or store mutations (e.g. simulate AI fail), reload.
   useEffect(() => {
     if (!isDemoMode || !demo) return;
     let cancelled = false;
     (async () => {
-      const result = await apiFetch<{
-        status: string;
-        weddingId?: number;
-        timeline?: TimelineData;
-        wedding?: WeddingData;
-      }>('/timelines/current');
+      const result = await apiFetch<TimelineApiPayload>('/timelines/current');
       if (cancelled) return;
       if (!result.ok) {
         setState({ kind: 'form' });
         return;
       }
-      if (result.data.status === 'ready' && result.data.timeline && result.data.wedding) {
-        setState({ kind: 'ready', timeline: result.data.timeline, wedding: result.data.wedding });
-      } else if (result.data.weddingId) {
-        setState({ kind: 'generating', weddingId: result.data.weddingId });
-      } else {
-        setState({ kind: 'form' });
-      }
+      applyPayload(result.data);
     })();
     return () => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [demo?.identity]);
+  }, [demo?.identity, demo?.version]);
 
   const s = useMemo(() => makeStyles(colors, insets), [colors, insets]);
 
@@ -178,11 +202,12 @@ export default function HomeScreen() {
       {state.kind === 'join' && (
         <JoinPlanForm onJoined={handleFormSubmit} onBack={() => setState({ kind: 'form' })} />
       )}
-      {state.kind === 'generating' && <GeneratingState />}
-      {state.kind === 'ready' && (
+      {state.kind === 'active' && (
         <JourneyScreen
           wedding={state.wedding}
-          timeline={state.timeline}
+          plan={state.plan}
+          retrying={retrying}
+          onRetryPlan={handleRetryPlan}
           initials={initialsFor(user?.fullName ?? displayName)}
           onWeddingDateChange={handleWeddingDateChange}
           onLeft={() => {

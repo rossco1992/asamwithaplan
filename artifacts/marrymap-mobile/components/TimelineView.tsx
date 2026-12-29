@@ -9,7 +9,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColors } from '@/hooks/useColors';
 import { fonts } from '@/constants/colors';
-import type { TimelineData, TimelineTask, TimelineWeek, WeddingData } from '@/app/(home)/index';
+import type { TimelineData, TimelineTask, TimelineWeek, WeddingData } from '@/lib/planStatus';
 import { formatLongDate } from '@/lib/journey';
 
 type Priority = 'urgent' | 'this-week' | 'upcoming';

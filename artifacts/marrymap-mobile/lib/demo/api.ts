@@ -23,6 +23,7 @@ import {
   demoMembers,
   demoPatchWedding,
   demoRemoveMember,
+  demoRetryTimeline,
   demoTimelineById,
   demoUpdateMilestone,
   demoUpdateTask,
@@ -89,11 +90,19 @@ export async function demoFetch<T = unknown>(
     return ok(result as T, 202);
   }
 
+  const timelineRetryMatch = /^\/timelines\/(\d+)\/retry$/.exec(clean);
+  if (timelineRetryMatch && method === 'POST') {
+    const result = demoRetryTimeline(Number(timelineRetryMatch[1]));
+    if ('error' in result) return fail(result.error, result.status);
+    return ok(result as T, 202);
+  }
+
   const timelineMatch = /^\/timelines\/(\d+)$/.exec(clean);
   if (timelineMatch && method === 'GET') {
     const data = demoTimelineById(Number(timelineMatch[1]));
     if (!data) return fail('Wedding not found', 404);
-    return ok(data as T);
+    const status = data.status === 'generating' ? 202 : 200;
+    return ok(data as T, status);
   }
 
   if (clean === '/invites/accept' && method === 'POST') {

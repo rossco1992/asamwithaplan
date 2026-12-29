@@ -65,6 +65,13 @@ export function OnboardingForm({ onSubmit, onJoin }: Props) {
         }),
       });
       if (!result.ok) {
+        // Generation may have created the wedding already (e.g. AI dispatch failed).
+        // Open whatever plan the server has instead of trapping the couple on the form.
+        const current = await apiFetch<{ status: string; weddingId?: number }>('/timelines/current');
+        if (current.ok && current.data.weddingId) {
+          onSubmit(current.data.weddingId);
+          return;
+        }
         setError(result.error);
         return;
       }

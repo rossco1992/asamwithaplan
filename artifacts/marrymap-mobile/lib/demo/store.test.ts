@@ -2,17 +2,21 @@ import assert from 'node:assert/strict';
 import { describe, test, beforeEach } from 'node:test';
 import {
   DEMO_JOIN_CODE,
+  DEMO_MAX_TIMELINE_RETRIES,
   demoAcceptInvite,
   demoAddTask,
   demoCreateInvite,
   demoCurrentTimeline,
+  demoForceFail,
   demoForceReady,
   demoGenerate,
   demoJourney,
   demoMembers,
   demoPatchWedding,
   demoRemoveMember,
+  demoRetryTimeline,
   demoSwitchPartnerView,
+  demoTimelineById,
   demoUpdateMilestone,
   resetDemoState,
   setDemoIdentity,
@@ -156,5 +160,42 @@ describe('demo store', () => {
     const patched = demoPatchWedding(1, '2027-08-20');
     assert.ok(!('error' in patched));
     assert.equal(patched.wedding.weddingDate, '2027-08-20');
+  });
+
+  test('failed AI plan still exposes the wedding for the journey map, and retry recovers', () => {
+    const created = demoGenerate({
+      weddingDate: '2027-06-12',
+      city: 'Boston',
+      guestCount: 75,
+      style: 'standard',
+    });
+    demoForceReady();
+    demoForceFail('provider timeout');
+
+    const current = demoCurrentTimeline();
+    assert.equal(current.status, 'failed');
+    assert.ok(current.wedding);
+    assert.equal(current.wedding?.city, 'Boston');
+    assert.equal(current.retriesRemaining, DEMO_MAX_TIMELINE_RETRIES);
+    assert.equal(current.error, 'provider timeout');
+
+    // Journey map is template-seeded and does not depend on AI readiness.
+    const journey = demoJourney(created.weddingId, '2026-03-01');
+    assert.ok(!('error' in journey));
+    assert.ok(journey.nodes.length > 10);
+
+    const byId = demoTimelineById(created.weddingId);
+    assert.ok(byId);
+    assert.equal(byId?.status, 'failed');
+    assert.ok(byId?.wedding);
+
+    const retried = demoRetryTimeline(created.weddingId);
+    assert.ok(!('error' in retried));
+    assert.equal(retried.status, 'generating');
+    assert.equal(demoCurrentTimeline().status, 'generating');
+
+    demoForceReady();
+    assert.equal(demoCurrentTimeline().status, 'ready');
+    assert.ok(demoCurrentTimeline().timeline);
   });
 });
