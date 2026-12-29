@@ -24,6 +24,7 @@ export interface AppSession {
   demo?: {
     enterDemo: () => void;
     switchIdentity: (identity: 'sam' | 'alex') => void;
+    syncFromStore: () => void;
     identity: 'sam' | 'alex';
     bump: () => void;
   };
@@ -68,6 +69,7 @@ function DemoSessionBridge({ children }: { children: React.ReactNode }) {
       demo: {
         enterDemo: demo.enterDemo,
         switchIdentity: demo.switchIdentity,
+        syncFromStore: demo.syncFromStore,
         identity: demo.identity,
         bump: demo.bump,
       },
