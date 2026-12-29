@@ -1,0 +1,105 @@
+import assert from 'node:assert/strict';
+import { describe, test, beforeEach } from 'node:test';
+import {
+  DEMO_JOIN_CODE,
+  demoAcceptInvite,
+  demoAddTask,
+  demoCreateInvite,
+  demoCurrentTimeline,
+  demoForceReady,
+  demoGenerate,
+  demoJourney,
+  demoMembers,
+  demoPatchWedding,
+  demoSwitchPartnerView,
+  demoUpdateMilestone,
+  resetDemoState,
+} from './store.ts';
+
+describe('demo store', () => {
+  beforeEach(() => {
+    resetDemoState();
+  });
+
+  test('generate seeds a journey and becomes ready after the flash', () => {
+    const created = demoGenerate({
+      weddingDate: '2027-06-12',
+      city: 'Brooklyn',
+      guestCount: 80,
+      style: 'standard',
+    });
+    assert.equal(created.status, 'generating');
+    assert.equal(demoCurrentTimeline().status, 'generating');
+
+    demoForceReady();
+    const current = demoCurrentTimeline();
+    assert.equal(current.status, 'ready');
+    assert.ok(current.wedding);
+    assert.ok(current.timeline);
+
+    const journey = demoJourney(created.weddingId, '2026-03-01');
+    assert.ok(!('error' in journey));
+    assert.ok(journey.nodes.length > 10);
+    assert.equal(journey.weddingDate, '2027-06-12');
+  });
+
+  test('milestones and tasks update the journey', () => {
+    const { weddingId } = demoGenerate({
+      weddingDate: '2027-06-12',
+      city: 'Austin',
+      guestCount: 100,
+      style: 'large',
+    });
+    demoForceReady();
+
+    const journey = demoJourney(weddingId, '2026-03-01');
+    assert.ok(!('error' in journey));
+    const currentId = journey.currentMilestoneId!;
+    const updated = demoUpdateMilestone(weddingId, currentId, { status: 'done' }, '2026-03-01');
+    assert.ok(!('error' in updated));
+    assert.notEqual(updated.journey.currentMilestoneId, currentId);
+
+    const withTask = demoAddTask(weddingId, currentId, 'Call the florist', '2026-03-01');
+    assert.ok(!('error' in withTask));
+    const node = withTask.journey.nodes.find((n) => n.id === currentId)!;
+    assert.ok(node.tasks.some((t) => t.title === 'Call the florist'));
+  });
+
+  test('partner invite and DEMOJOIN', () => {
+    demoGenerate({
+      weddingDate: '2027-09-01',
+      city: 'Chicago',
+      guestCount: 60,
+      style: 'intimate',
+    });
+    demoForceReady();
+    const invite = demoCreateInvite(1);
+    assert.ok(!('error' in invite));
+    assert.equal(invite.code, 'SAMPLAN1');
+
+    const switched = demoSwitchPartnerView();
+    assert.ok('ok' in switched);
+    assert.equal(switched.identity, 'alex');
+    const members = demoMembers(1);
+    assert.ok(!('error' in members));
+    assert.equal(members.members.length, 2);
+
+    resetDemoState();
+    const joined = demoAcceptInvite(DEMO_JOIN_CODE);
+    assert.ok(!('error' in joined));
+    assert.equal(demoCurrentTimeline().status, 'ready');
+  });
+
+  test('date change updates the wedding', () => {
+    demoGenerate({
+      weddingDate: '2027-06-12',
+      city: 'Seattle',
+      guestCount: 90,
+      style: 'standard',
+    });
+    demoForceReady();
+    const patched = demoPatchWedding(1, '2027-08-20');
+    assert.ok(!('error' in patched));
+    assert.equal(patched.wedding.weddingDate, '2027-08-20');
+  });
+});

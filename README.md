@@ -131,6 +131,10 @@ This runs as-is on any Node host — a VPS, Docker, Render, Railway, Fly, etc.
   boundaries and enforcement matrix
 - [`docs/netlify-beta.md`](docs/netlify-beta.md) — deploy the private beta app
   as a second Netlify site without replacing the public landing page
+- [`docs/mobile-web-preview.md`](docs/mobile-web-preview.md) — browser preview
+  of the mobile app with sample data (`pnpm demo`), no Clerk/Postgres/OpenAI
+- `pnpm demo` — start the mobile web preview (sample wedding data, phone frame)
+- `pnpm demo:build` — static export of that preview for hosting
 
 ## Automated testing
 
