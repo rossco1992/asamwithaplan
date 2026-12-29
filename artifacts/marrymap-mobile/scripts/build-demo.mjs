@@ -33,9 +33,12 @@ rmSync(outDir, { recursive: true, force: true });
 mkdirSync(path.dirname(outDir), { recursive: true });
 
 console.log(`build-demo: exporting the demo web app to ${outDir}`);
+const expoBin = path.join(projectRoot, 'node_modules', '.bin', 'expo');
 const result = spawnSync(
-  'pnpm',
-  ['exec', 'expo', 'export', '--platform', 'web', '--output-dir', outDir],
+  existsSync(expoBin) ? expoBin : 'npx',
+  existsSync(expoBin)
+    ? ['export', '--platform', 'web', '--output-dir', outDir]
+    : ['expo', 'export', '--platform', 'web', '--output-dir', outDir],
   { cwd: projectRoot, env, stdio: 'inherit' },
 );
 if (result.status !== 0) process.exit(result.status ?? 1);

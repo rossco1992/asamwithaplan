@@ -38,7 +38,7 @@ if (!isDemoMode) {
   if (domain) {
     // Lazy require keeps the demo export from needing the workspace client at runtime.
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { setBaseUrl } = require('@workspace/api-client-react') as {
+    const { setBaseUrl } = require('@/lib/apiClient') as {
       setBaseUrl: (url: string) => void;
     };
     setBaseUrl(`https://${domain}`);
