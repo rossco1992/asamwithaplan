@@ -16,12 +16,19 @@ import * as AuthSession from 'expo-auth-session';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColors } from '@/hooks/useColors';
 import { fonts } from '@/constants/colors';
+import { isDemoMode } from '@/lib/demo/isDemo';
+import { DemoSignIn } from '@/components/DemoSignIn';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 
 WebBrowser.maybeCompleteAuthSession();
 
 export default function SignUpScreen() {
+  if (isDemoMode) return <DemoSignIn />;
+  return <LiveSignUpScreen />;
+}
+
+function LiveSignUpScreen() {
   const { signUp, errors, fetchStatus } = useSignUp();
   const { startSSOFlow } = useSSO();
   const router = useRouter();

@@ -1,4 +1,6 @@
-import { useAuth } from '@clerk/expo';
+import { useAppSession } from '@/hooks/useAppSession';
+import { isDemoMode } from '@/lib/demo/isDemo';
+import { demoFetch } from '@/lib/demo/api';
 
 const domain = process.env.EXPO_PUBLIC_DOMAIN;
 // With no API domain (the web build served next to the API), call /api on the same site.
@@ -9,13 +11,19 @@ export type ApiResult<T> =
   | { ok: true; data: T; status: number }
   | { ok: false; error: string; status: number };
 
+/**
+ * Live builds call Clerk + /api. Demo builds (EXPO_PUBLIC_DEMO_MODE=1) stay
+ * entirely in-memory and never touch Clerk or the network.
+ */
 export function useApi() {
-  const { getToken } = useAuth();
+  const { getToken } = useAppSession();
 
   async function apiFetch<T = unknown>(
     path: string,
-    options: RequestInit = {}
+    options: RequestInit = {},
   ): Promise<ApiResult<T>> {
+    if (isDemoMode) return demoFetch<T>(path, options);
+
     const token = await getToken();
     const url = `${apiBase}${path}`;
     try {

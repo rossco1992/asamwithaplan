@@ -7,18 +7,20 @@ import {
   Platform,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useClerk, useUser } from '@clerk/expo';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColors } from '@/hooks/useColors';
 import { fonts } from '@/constants/colors';
 import { useApi } from '@/hooks/useApi';
+import { useAppSession } from '@/hooks/useAppSession';
 import { OnboardingForm } from '@/components/OnboardingForm';
 import { JoinPlanForm } from '@/components/JoinPlanForm';
 import { GeneratingState } from '@/components/GeneratingState';
 import { JourneyScreen } from '@/components/journey/JourneyScreen';
+import { DemoBanner } from '@/components/DemoBanner';
 import { cancelMilestoneReminders } from '@/hooks/useReminders';
 import { initialsFor } from '@/lib/journey';
+import { isDemoMode } from '@/lib/demo/isDemo';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -41,8 +43,7 @@ type ScreenState =
 export default function HomeScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { signOut } = useClerk();
-  const { user } = useUser();
+  const { signOut, user, demo } = useAppSession();
   const router = useRouter();
   const { apiFetch } = useApi();
   const [state, setState] = useState<ScreenState>({ kind: 'loading' });
@@ -114,10 +115,40 @@ export default function HomeScreen() {
     Haptics.selectionAsync();
     await AsyncStorage.removeItem(LEGACY_WEDDING_ID_KEY);
     // The next person to sign in on this phone shouldn't get this couple's reminders.
-    await cancelMilestoneReminders({ forget: true });
+    if (!isDemoMode) await cancelMilestoneReminders({ forget: true });
     await signOut();
     router.replace('/(auth)/sign-in');
   }, [signOut, router]);
+
+  // After demo identity switches (Sam ↔ Alex), reload the plan for that person.
+  useEffect(() => {
+    if (!isDemoMode || !demo) return;
+    let cancelled = false;
+    (async () => {
+      const result = await apiFetch<{
+        status: string;
+        weddingId?: number;
+        timeline?: TimelineData;
+        wedding?: WeddingData;
+      }>('/timelines/current');
+      if (cancelled) return;
+      if (!result.ok) {
+        setState({ kind: 'form' });
+        return;
+      }
+      if (result.data.status === 'ready' && result.data.timeline && result.data.wedding) {
+        setState({ kind: 'ready', timeline: result.data.timeline, wedding: result.data.wedding });
+      } else if (result.data.weddingId) {
+        setState({ kind: 'generating', weddingId: result.data.weddingId });
+      } else {
+        setState({ kind: 'form' });
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [demo?.identity]);
 
   const s = useMemo(() => makeStyles(colors, insets), [colors, insets]);
 
@@ -125,6 +156,7 @@ export default function HomeScreen() {
 
   return (
     <View style={s.wrapper}>
+      <DemoBanner />
       {/* Sticky nav bar */}
       <View style={s.navbar}>
         <Text style={s.navBrand}>A Sam with a plan.</Text>
@@ -154,7 +186,7 @@ export default function HomeScreen() {
           initials={initialsFor(user?.fullName ?? displayName)}
           onWeddingDateChange={handleWeddingDateChange}
           onLeft={() => {
-            cancelMilestoneReminders();
+            if (!isDemoMode) cancelMilestoneReminders();
             setState({ kind: 'form' });
           }}
         />
@@ -164,7 +196,10 @@ export default function HomeScreen() {
 }
 
 function makeStyles(colors: ReturnType<typeof useColors>, insets: ReturnType<typeof useSafeAreaInsets>) {
-  const topPad = Platform.OS === 'web' ? 67 : insets.top;
+  // The live web PWA leaves room for the browser chrome; the demo phone frame
+  // already provides that edge, so keep the bar tight.
+  const topPad =
+    Platform.OS === 'web' ? (isDemoMode ? Math.max(insets.top, 12) : 67) : insets.top;
   return StyleSheet.create({
     wrapper: { flex: 1, backgroundColor: colors.background },
     navbar: {
