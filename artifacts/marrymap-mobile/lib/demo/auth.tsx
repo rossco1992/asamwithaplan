@@ -22,6 +22,7 @@ interface DemoAuthValue {
   isSignedIn: boolean;
   user: DemoUser;
   identity: DemoIdentity;
+  version: number;
   signOut: () => Promise<void>;
   enterDemo: () => void;
   switchIdentity: (identity: DemoIdentity) => void;
@@ -85,6 +86,7 @@ export function DemoAuthProvider({ children }: { children: React.ReactNode }) {
       isSignedIn,
       user: userFromStore(),
       identity,
+      version: nonce,
       signOut,
       enterDemo,
       switchIdentity,

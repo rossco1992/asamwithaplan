@@ -27,6 +27,8 @@ export interface AppSession {
     syncFromStore: () => void;
     identity: 'sam' | 'alex';
     bump: () => void;
+    /** Increments when demo store state needs a UI refresh. */
+    version: number;
   };
 }
 
@@ -72,6 +74,7 @@ function DemoSessionBridge({ children }: { children: React.ReactNode }) {
         syncFromStore: demo.syncFromStore,
         identity: demo.identity,
         bump: demo.bump,
+        version: demo.version,
       },
     }),
     [demo],

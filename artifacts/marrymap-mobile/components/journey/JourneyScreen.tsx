@@ -6,6 +6,7 @@ import { fonts } from '@/constants/colors';
 import { useJourney } from '@/hooks/useJourney';
 import { GeneratingState } from '@/components/GeneratingState';
 import { TimelineView } from '@/components/TimelineView';
+import { PlanStatusView } from '@/components/PlanStatusView';
 import { JourneyHeader, type JourneyView } from '@/components/journey/JourneyHeader';
 import { JourneyMap } from '@/components/journey/JourneyMap';
 import { JourneyList } from '@/components/journey/JourneyList';
@@ -19,11 +20,13 @@ import { remindableCount } from '@/lib/reminders';
 import { useCouple } from '@/hooks/useCouple';
 import { coupleInitials, partnerOf } from '@/lib/couple';
 import type { JourneyNode, PhaseKey } from '@/lib/journey';
-import type { TimelineData, WeddingData } from '@/app/(home)/index';
+import type { PlanStatus, WeddingData } from '@/lib/planStatus';
 
 interface Props {
   wedding: WeddingData;
-  timeline: TimelineData;
+  plan: PlanStatus;
+  retrying: boolean;
+  onRetryPlan: () => void;
   initials: string;
   /** The date changed here, so the rest of the app shows it too. */
   onWeddingDateChange: (weddingDate: string | null) => void;
@@ -32,7 +35,15 @@ interface Props {
 }
 
 /** Home once a wedding exists: the journey map, its list view, and Sam's week-by-week plan. */
-export function JourneyScreen({ wedding, timeline, initials, onWeddingDateChange, onLeft }: Props) {
+export function JourneyScreen({
+  wedding,
+  plan,
+  retrying,
+  onRetryPlan,
+  initials,
+  onWeddingDateChange,
+  onLeft,
+}: Props) {
   const colors = useColors();
   const { state, actions, error } = useJourney(wedding.id);
   const couple = useCouple(wedding.id);
@@ -109,7 +120,13 @@ export function JourneyScreen({ wedding, timeline, initials, onWeddingDateChange
         <JourneyMap journey={journey} initials={mapInitials} onOpenMilestone={openMilestone} onAddNear={addNear} />
       ) : null}
       {view === 'list' ? <JourneyList journey={journey} onOpenMilestone={openMilestone} /> : null}
-      {view === 'plan' ? <TimelineView timeline={timeline} wedding={wedding} /> : null}
+      {view === 'plan' ? (
+        plan.kind === 'ready' ? (
+          <TimelineView timeline={plan.timeline} wedding={wedding} />
+        ) : (
+          <PlanStatusView wedding={wedding} plan={plan} retrying={retrying} onRetry={onRetryPlan} />
+        )
+      ) : null}
 
       <MilestoneSheet node={openNode} actions={actions} error={error} onClose={() => setOpenId(null)} />
       <AddMilestoneSheet

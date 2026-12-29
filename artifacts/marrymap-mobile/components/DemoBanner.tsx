@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { useAppSession } from '@/hooks/useAppSession';
 import { isDemoMode } from '@/lib/demo/isDemo';
-import { DEMO_JOIN_CODE, demoSwitchPartnerView } from '@/lib/demo/store';
+import { DEMO_JOIN_CODE, demoForceFail, demoSwitchPartnerView } from '@/lib/demo/store';
 import { fonts } from '@/constants/colors';
 import { useColors } from '@/hooks/useColors';
 
@@ -17,21 +17,36 @@ export function DemoBanner() {
     if ('ok' in result) demo.switchIdentity(result.identity);
   };
 
+  const simulateFail = () => {
+    demoForceFail();
+    demo.bump();
+  };
+
   return (
     <View style={[styles.bar, { backgroundColor: '#f3eee6', borderBottomColor: colors.border }]}>
       <Text style={[styles.text, { color: colors.mutedForeground }]}>
         Browser preview · sample data · join code {DEMO_JOIN_CODE}
       </Text>
-      <Pressable
-        onPress={switchView}
-        accessibilityRole="button"
-        accessibilityLabel="Switch between Sam and Alex"
-        style={({ pressed }) => [styles.btn, pressed && { opacity: 0.7 }]}
-      >
-        <Text style={[styles.btnText, { color: colors.accent }]}>
-          View as {demo.identity === 'sam' ? 'Alex' : 'Sam'}
-        </Text>
-      </Pressable>
+      <View style={styles.actions}>
+        <Pressable
+          onPress={simulateFail}
+          accessibilityRole="button"
+          accessibilityLabel="Simulate AI plan failure"
+          style={({ pressed }) => [styles.btn, pressed && { opacity: 0.7 }]}
+        >
+          <Text style={[styles.btnText, { color: colors.mutedForeground }]}>Break plan</Text>
+        </Pressable>
+        <Pressable
+          onPress={switchView}
+          accessibilityRole="button"
+          accessibilityLabel="Switch between Sam and Alex"
+          style={({ pressed }) => [styles.btn, pressed && { opacity: 0.7 }]}
+        >
+          <Text style={[styles.btnText, { color: colors.accent }]}>
+            View as {demo.identity === 'sam' ? 'Alex' : 'Sam'}
+          </Text>
+        </Pressable>
+      </View>
     </View>
   );
 }
@@ -51,6 +66,11 @@ const styles = StyleSheet.create({
     fontSize: 11,
     flex: 1,
     lineHeight: 15,
+  },
+  actions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
   },
   btn: {
     paddingVertical: 4,
