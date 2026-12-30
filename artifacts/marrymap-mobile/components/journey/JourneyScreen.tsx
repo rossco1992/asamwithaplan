@@ -114,10 +114,17 @@ export function JourneyScreen({
         remindersAvailable={reminders.status !== 'unsupported'}
         coupleInitials={mapInitials}
         partnerJoined={partnerJoined}
+        eventType={wedding.eventType}
       />
 
       {view === 'map' ? (
-        <JourneyMap journey={journey} initials={mapInitials} onOpenMilestone={openMilestone} onAddNear={addNear} />
+        <JourneyMap
+          journey={journey}
+          initials={mapInitials}
+          onOpenMilestone={openMilestone}
+          onAddNear={addNear}
+          eventType={wedding.eventType}
+        />
       ) : null}
       {view === 'list' ? <JourneyList journey={journey} onOpenMilestone={openMilestone} /> : null}
       {view === 'plan' ? (
@@ -143,6 +150,7 @@ export function JourneyScreen({
         weddingDate={journey.weddingDate}
         today={journey.today}
         couple={couple}
+        eventType={wedding.eventType}
         onSaved={(next) => {
           onWeddingDateChange(next);
           actions.refresh();
@@ -156,7 +164,13 @@ export function JourneyScreen({
         hasWeddingDate={journey.weddingDate !== null}
         onClose={() => setRemindersOpen(false)}
       />
-      <CoupleSheet visible={coupleOpen} couple={couple} onLeft={onLeft} onClose={() => setCoupleOpen(false)} />
+      <CoupleSheet
+        visible={coupleOpen}
+        couple={couple}
+        eventType={wedding.eventType}
+        onLeft={onLeft}
+        onClose={() => setCoupleOpen(false)}
+      />
     </View>
   );
 }

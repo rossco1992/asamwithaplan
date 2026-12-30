@@ -14,10 +14,14 @@ The public site at asamwithaplan.com stays on `landing/` via the root
 
 - Start or build with `EXPO_PUBLIC_DEMO_MODE=1`.
 - Clerk is not mounted; a local demo session stands in for sign-in.
-- `/api` calls are answered in-memory with sample wedding data and the same
+- `/api` calls are answered in-memory with sample plan data and the same
   journey scheduling math the API uses.
+- Onboarding starts with an **event type** picker (wedding, birthday, baby
+  shower). Shared fields stay date / location / headcount / vibe; each type
+  supplies its own questions, milestones, and copy. This is preview-only —
+  production onboarding and the real API are unchanged.
 - Production, TestFlight, and the `/app/` PWA build never set the flag, so
-  real authentication and the real API are unchanged.
+  real authentication and the real API stay unchanged.
 
 ## Run locally (one command)
 

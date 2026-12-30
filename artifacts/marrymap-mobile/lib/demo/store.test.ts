@@ -162,6 +162,40 @@ describe('demo store', () => {
     assert.equal(patched.wedding.weddingDate, '2027-08-20');
   });
 
+  test('birthday and baby shower seed their own milestones', () => {
+    const birthday = demoGenerate({
+      weddingDate: '2027-04-01',
+      city: 'Austin',
+      guestCount: 30,
+      style: 'party',
+      eventType: 'birthday',
+      honoree: 'Maya',
+    });
+    demoForceReady();
+    const birthdayCurrent = demoCurrentTimeline();
+    assert.equal(birthdayCurrent.wedding?.eventType, 'birthday');
+    assert.equal(birthdayCurrent.wedding?.honoree, 'Maya');
+    const birthdayJourney = demoJourney(birthday.weddingId, '2026-03-01');
+    assert.ok(!('error' in birthdayJourney));
+    assert.ok(birthdayJourney.nodes.some((n) => n.title === 'Send invitations'));
+    assert.ok(!birthdayJourney.nodes.some((n) => n.title === 'Get your marriage license'));
+
+    resetDemoState();
+    const shower = demoGenerate({
+      weddingDate: '2027-05-15',
+      city: 'Denver',
+      guestCount: 25,
+      style: 'brunch',
+      eventType: 'baby_shower',
+      honoree: 'Jordan',
+    });
+    demoForceReady();
+    const showerJourney = demoJourney(shower.weddingId, '2026-03-01');
+    assert.ok(!('error' in showerJourney));
+    assert.ok(showerJourney.nodes.some((n) => n.title === 'Set up the baby registry'));
+    assert.ok(!showerJourney.nodes.some((n) => n.title === 'Book your officiant'));
+  });
+
   test('failed AI plan still exposes the wedding for the journey map, and retry recovers', () => {
     const created = demoGenerate({
       weddingDate: '2027-06-12',

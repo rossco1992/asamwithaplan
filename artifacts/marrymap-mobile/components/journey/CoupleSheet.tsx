@@ -19,21 +19,24 @@ import { formatDate } from '@/lib/journey';
 import { inviteMessage, partnerOf, type Invite } from '@/lib/couple';
 import type { CoupleActions } from '@/hooks/useCouple';
 import { confirmAction } from '@/lib/confirm';
+import { eventCopyFor } from '@/lib/demo/eventCopy';
 
 interface Props {
   visible: boolean;
   couple: CoupleActions;
   onLeft: () => void;
   onClose: () => void;
+  eventType?: string;
 }
 
 /**
- * The couple's shared plan: invite the other partner with a one-time code
- * they share themselves, or see who has joined. Nothing is sent for them.
+ * Shared plan sheet: invite a co-planner with a one-time code they share
+ * themselves, or see who has joined. Nothing is sent for them.
  */
-export function CoupleSheet({ visible, couple, onLeft, onClose }: Props) {
+export function CoupleSheet({ visible, couple, onLeft, onClose, eventType }: Props) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
+  const copy = eventCopyFor(eventType);
   const [invite, setInvite] = useState<Invite | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -64,7 +67,10 @@ export function CoupleSheet({ visible, couple, onLeft, onClose }: Props) {
 
   const share = async () => {
     if (!invite) return;
-    await Share.share({ message: inviteMessage(invite) });
+    const message = eventType
+      ? `${copy.shareInvite(invite.code)}. The code works once and expires in 7 days.`
+      : inviteMessage(invite);
+    await Share.share({ message });
   };
 
   const cancelCode = async () => {
@@ -78,12 +84,10 @@ export function CoupleSheet({ visible, couple, onLeft, onClose }: Props) {
   const confirmRemove = () => {
     if (!partner || !you) return;
     const leaving = you.role === 'partner';
-    const name = partner.firstName ?? 'your partner';
+    const name = partner.firstName ?? `your ${copy.collaborator}`;
     confirmAction({
       title: leaving ? 'Leave this plan?' : `Remove ${name}?`,
-      message: leaving
-        ? "You'll lose access to this wedding plan. Your partner keeps everything."
-        : `${name} will lose access to this wedding plan. You keep everything, and you can invite them again.`,
+      message: leaving ? copy.leaveConfirm : copy.removeConfirm(name),
       confirmLabel: leaving ? 'Leave' : 'Remove',
       onConfirm: async () => {
         const result = await couple.removeMember(leaving ? you.id : partner.id);
@@ -110,7 +114,7 @@ export function CoupleSheet({ visible, couple, onLeft, onClose }: Props) {
         <View style={styles.toolbar}>
           <View style={styles.toolbarSide} />
           <Text style={[styles.toolbarTitle, { color: colors.primary }]} accessibilityRole="header">
-            Your plan together
+            {eventType && eventType !== 'wedding' ? 'Plan together' : 'Your plan together'}
           </Text>
           <Pressable onPress={onClose} accessibilityRole="button" hitSlop={10} style={styles.toolbarSide}>
             <Text style={[styles.toolbarText, { color: colors.accent }]}>Done</Text>
@@ -125,7 +129,7 @@ export function CoupleSheet({ visible, couple, onLeft, onClose }: Props) {
               key={member.id}
               style={[styles.person, { backgroundColor: colors.card, borderColor: colors.border }]}
               accessible
-              accessibilityLabel={`${member.firstName ?? 'Partner'}${member.isYou ? ', you' : ''}`}
+              accessibilityLabel={`${member.firstName ?? copy.collaborator}${member.isYou ? ', you' : ''}`}
             >
               <View style={[styles.avatar, { backgroundColor: member.isYou ? colors.primary : colors.accent }]}>
                 <Text style={[styles.avatarText, { color: colors.primaryForeground }]}>
@@ -133,7 +137,7 @@ export function CoupleSheet({ visible, couple, onLeft, onClose }: Props) {
                 </Text>
               </View>
               <Text style={[styles.personName, { color: colors.primary }]}>
-                {member.firstName ?? 'Partner'}
+                {member.firstName ?? copy.collaborator}
                 {member.isYou ? <Text style={{ color: colors.mutedForeground }}>  (you)</Text> : null}
               </Text>
             </View>
@@ -141,9 +145,11 @@ export function CoupleSheet({ visible, couple, onLeft, onClose }: Props) {
 
           {data?.canInvite ? (
             <View style={[styles.inviteCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-              <Text style={[styles.inviteTitle, { color: colors.primary }]}>Plan this together</Text>
+              <Text style={[styles.inviteTitle, { color: colors.primary }]}>
+                {eventType && eventType !== 'wedding' ? `Invite a ${copy.collaborator}` : 'Plan this together'}
+              </Text>
               <Text style={[styles.help, { color: colors.mutedForeground }]}>
-                Your partner gets their own login and sees the same journey, tasks and dates.
+                Your {copy.collaborator} gets their own login and sees the same journey, tasks and dates.
               </Text>
 
               {invite ? (
@@ -187,7 +193,7 @@ export function CoupleSheet({ visible, couple, onLeft, onClose }: Props) {
                       <ActivityIndicator color={colors.primaryForeground} />
                     ) : (
                       <Text style={[styles.primaryText, { color: colors.primaryForeground }]}>
-                        {data.pendingInvite ? 'Make a new code' : 'Invite your partner'}
+                        {data.pendingInvite ? 'Make a new code' : copy.inviteCta}
                       </Text>
                     )}
                   </Pressable>
@@ -199,7 +205,9 @@ export function CoupleSheet({ visible, couple, onLeft, onClose }: Props) {
           {partner && you ? (
             <Pressable onPress={confirmRemove} accessibilityRole="button" hitSlop={8}>
               <Text style={[styles.link, { color: colors.destructive }]}>
-                {you.role === 'partner' ? 'Leave this plan' : `Remove ${partner.firstName ?? 'your partner'}`}
+                {you.role === 'partner'
+                  ? 'Leave this plan'
+                  : `Remove ${partner.firstName ?? `your ${copy.collaborator}`}`}
               </Text>
             </Pressable>
           ) : null}

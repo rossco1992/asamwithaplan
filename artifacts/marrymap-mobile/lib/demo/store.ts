@@ -3,7 +3,13 @@
  * mobile app already talks to; nothing here reaches a network.
  */
 
-import { MILESTONE_TEMPLATES } from '@/lib/demo/templates';
+import {
+  getDemoEventType,
+  isDemoEventTypeId,
+  type DemoEventTypeId,
+  type DemoTimelineWeek as EventTimelineWeek,
+} from '@/lib/demo/eventTypes';
+import type { MilestoneTemplate } from '@/lib/demo/templates';
 import {
   buildJourney,
   getPhase,
@@ -25,6 +31,10 @@ export interface DemoWedding {
   style: string;
   ownerId: number;
   partnerId: number | null;
+  /** Demo-only event kind; production payloads omit this. */
+  eventType: DemoEventTypeId;
+  /** Guest of honor / expecting parent for non-wedding events. */
+  honoree: string | null;
 }
 
 export interface DemoTimelineWeek {
@@ -74,9 +84,12 @@ const ALEX = { id: 2, firstName: 'Alex' };
 /** Well-known code for joining the sample partner wedding without onboarding. */
 export const DEMO_JOIN_CODE = 'DEMOJOIN';
 
-function seedMilestones(startId: number): { milestones: DemoMilestone[]; nextId: number; nextTaskId: number } {
+function seedMilestones(
+  startId: number,
+  templates: readonly MilestoneTemplate[],
+): { milestones: DemoMilestone[]; nextId: number; nextTaskId: number } {
   let taskId = 1000;
-  const milestones: DemoMilestone[] = MILESTONE_TEMPLATES.map((template, index) => {
+  const milestones: DemoMilestone[] = templates.map((template, index) => {
     const id = startId + index;
     const tasks = template.tasks.map((title) => {
       const task = { id: taskId++, title, done: false };
@@ -111,38 +124,16 @@ function seedMilestones(startId: number): { milestones: DemoMilestone[]; nextId:
   };
 }
 
-function sampleTimeline(weddingId: number): DemoTimeline {
+function sampleTimeline(weddingId: number, weeks: EventTimelineWeek[]): DemoTimeline {
   return {
     id: weddingId * 10,
     weddingId,
     generatedAt: new Date().toISOString(),
-    tasks: [
-      {
-        weekLabel: 'This week',
-        phase: 'Getting started',
-        tasks: [
-          { title: 'Confirm your venue shortlist', priority: 'urgent' },
-          { title: 'Share the plan with your partner', priority: 'this-week' },
-          { title: 'Sketch a rough budget together', priority: 'this-week' },
-        ],
-      },
-      {
-        weekLabel: 'Next week',
-        phase: 'Vendors',
-        tasks: [
-          { title: 'Request photographer quotes', priority: 'upcoming' },
-          { title: 'Tour your top two venues', priority: 'upcoming' },
-        ],
-      },
-      {
-        weekLabel: 'In 3 weeks',
-        phase: 'Guests',
-        tasks: [
-          { title: 'Draft the guest list together', priority: 'upcoming' },
-          { title: 'Collect mailing addresses', priority: 'upcoming' },
-        ],
-      },
-    ],
+    tasks: weeks.map((week) => ({
+      weekLabel: week.weekLabel,
+      phase: week.phase,
+      tasks: week.tasks.map((task) => ({ ...task })),
+    })),
   };
 }
 
@@ -193,7 +184,10 @@ export function demoForceFail(error = 'provider timeout'): void {
   state.generatingUntil = null;
   state.generationError = error;
   // Keep the sample timeline around so retry can "succeed" into ready.
-  if (!state.timeline) state.timeline = sampleTimeline(state.wedding.id);
+  if (!state.timeline) {
+    const cfg = getDemoEventType(state.wedding.eventType);
+    state.timeline = sampleTimeline(state.wedding.id, cfg.sampleTimeline);
+  }
 }
 
 export function getDemoIdentity(): DemoIdentity {
@@ -310,9 +304,13 @@ export function demoGenerate(input: {
   city: string;
   guestCount: number;
   style: string;
+  eventType?: string;
+  honoree?: string | null;
 }): { weddingId: number; status: string } {
   const weddingId = 1;
-  const seeded = seedMilestones(100);
+  const eventType: DemoEventTypeId = isDemoEventTypeId(input.eventType) ? input.eventType : 'wedding';
+  const cfg = getDemoEventType(eventType);
+  const seeded = seedMilestones(100, cfg.milestones);
   state.wedding = {
     id: weddingId,
     // Keep an explicit "not decided yet" so the map can show the no-date journey.
@@ -322,11 +320,13 @@ export function demoGenerate(input: {
     style: input.style,
     ownerId: SAM.id,
     partnerId: null,
+    eventType,
+    honoree: input.honoree?.trim() ? input.honoree.trim() : null,
   };
   state.milestones = seeded.milestones;
   state.nextMilestoneId = seeded.nextId;
   state.nextTaskId = seeded.nextTaskId;
-  state.timeline = sampleTimeline(weddingId);
+  state.timeline = sampleTimeline(weddingId, cfg.sampleTimeline);
   state.invite = null;
   state.identity = 'sam';
   // Brief generating flash so the real UI path is exercised.
@@ -353,7 +353,8 @@ export function demoAcceptInvite(code: string): { weddingId: number } | { error:
       return { weddingId: state.wedding.id };
     }
     const weddingId = 1;
-    const seeded = seedMilestones(100);
+    const cfg = getDemoEventType('wedding');
+    const seeded = seedMilestones(100, cfg.milestones);
     state.wedding = {
       id: weddingId,
       weddingDate: defaultWeddingDate(),
@@ -362,11 +363,13 @@ export function demoAcceptInvite(code: string): { weddingId: number } | { error:
       style: 'standard',
       ownerId: SAM.id,
       partnerId: ALEX.id,
+      eventType: 'wedding',
+      honoree: null,
     };
     state.milestones = seeded.milestones;
     state.nextMilestoneId = seeded.nextId;
     state.nextTaskId = seeded.nextTaskId;
-    state.timeline = sampleTimeline(weddingId);
+    state.timeline = sampleTimeline(weddingId, cfg.sampleTimeline);
     state.invite = null;
     state.status = 'ready';
     state.generatingUntil = null;
