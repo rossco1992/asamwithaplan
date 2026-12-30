@@ -24,6 +24,10 @@ export interface WeddingData {
   city: string;
   guestCount: number;
   style: string;
+  /** Demo preview only — production API omits this. */
+  eventType?: string;
+  /** Demo preview only — guest of honor / expecting parent. */
+  honoree?: string | null;
 }
 
 export type PlanStatus =

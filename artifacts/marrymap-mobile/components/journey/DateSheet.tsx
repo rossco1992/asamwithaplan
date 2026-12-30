@@ -9,6 +9,7 @@ import { CalendarPicker } from '@/components/journey/CalendarPicker';
 import { formatDate, formatLongDate } from '@/lib/journey';
 import type { DatePreview } from '@/lib/couple';
 import type { CoupleActions } from '@/hooks/useCouple';
+import { eventCopyFor } from '@/lib/demo/eventCopy';
 
 interface Props {
   visible: boolean;
@@ -17,6 +18,7 @@ interface Props {
   couple: CoupleActions;
   onSaved: (weddingDate: string | null) => void;
   onClose: () => void;
+  eventType?: string;
 }
 
 type Mode = 'date' | 'undecided';
@@ -25,9 +27,10 @@ type Mode = 'date' | 'undecided';
  * Set, change or clear the wedding date. Before saving it shows what the
  * change does to the journey, so nothing moves by surprise.
  */
-export function DateSheet({ visible, weddingDate, today, couple, onSaved, onClose }: Props) {
+export function DateSheet({ visible, weddingDate, today, couple, onSaved, onClose, eventType }: Props) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
+  const copy = eventCopyFor(eventType);
   const [mode, setMode] = useState<Mode>('date');
   const [date, setDate] = useState<string | null>(weddingDate);
   // The preview always names the choice it describes, so a slow or failed
@@ -95,7 +98,7 @@ export function DateSheet({ visible, weddingDate, today, couple, onSaved, onClos
             <Text style={[styles.toolbarText, { color: colors.mutedForeground }]}>Cancel</Text>
           </Pressable>
           <Text style={[styles.toolbarTitle, { color: colors.primary }]} accessibilityRole="header">
-            Wedding date
+            {copy.dateLabel}
           </Text>
           <Pressable
             onPress={save}

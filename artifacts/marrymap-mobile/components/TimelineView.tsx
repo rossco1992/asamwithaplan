@@ -11,6 +11,7 @@ import { useColors } from '@/hooks/useColors';
 import { fonts } from '@/constants/colors';
 import type { TimelineData, TimelineTask, TimelineWeek, WeddingData } from '@/lib/planStatus';
 import { formatLongDate } from '@/lib/journey';
+import { eventCopyFor } from '@/lib/demo/eventCopy';
 
 type Priority = 'urgent' | 'this-week' | 'upcoming';
 
@@ -98,6 +99,7 @@ interface Props {
 export function TimelineView({ timeline, wedding }: Props) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
+  const copy = eventCopyFor(wedding.eventType);
 
   // Build SectionList data from phases
   const sections = useMemo(() => {
@@ -118,10 +120,10 @@ export function TimelineView({ timeline, wedding }: Props) {
   const ListHeader = (
     <View style={s.header}>
       <Text style={s.eyebrow}>Your plan</Text>
-      <Text style={s.city}>{wedding.city}</Text>
+      <Text style={s.city}>{wedding.honoree ? `${wedding.honoree} · ${wedding.city}` : wedding.city}</Text>
       <Text style={s.date}>{weddingDateFormatted}</Text>
       <Text style={s.meta}>
-        {timeline.tasks.length} weeks · {wedding.guestCount} guests · {wedding.style}
+        {timeline.tasks.length} weeks · {copy.guestsMeta(wedding.guestCount, wedding.style)}
       </Text>
     </View>
   );

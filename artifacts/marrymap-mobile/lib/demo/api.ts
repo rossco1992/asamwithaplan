@@ -86,6 +86,8 @@ export async function demoFetch<T = unknown>(
       city: String(body?.city ?? ''),
       guestCount: Number(body?.guestCount ?? 0),
       style: String(body?.style ?? 'standard'),
+      eventType: typeof body?.eventType === 'string' ? body.eventType : undefined,
+      honoree: typeof body?.honoree === 'string' ? body.honoree : null,
     });
     return ok(result as T, 202);
   }

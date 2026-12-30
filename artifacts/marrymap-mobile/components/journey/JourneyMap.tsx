@@ -8,19 +8,22 @@ import { fonts } from '@/constants/colors';
 import { buildMapLayout, type MapStop } from '@/lib/journeyLayout';
 import { formatDate, type Journey, type JourneyNode, type PhaseKey } from '@/lib/journey';
 import { MapNode, NodeLabel, CURRENT_SIZE, NODE_SIZE } from '@/components/journey/MapNode';
+import { eventCopyFor } from '@/lib/demo/eventCopy';
 
 interface Props {
   journey: Journey;
   initials: string;
   onOpenMilestone: (node: JourneyNode) => void;
   onAddNear: (phase: PhaseKey) => void;
+  eventType?: string;
 }
 
 const LANDMARK_SIZE = 76;
 
-export function JourneyMap({ journey, initials, onOpenMilestone, onAddNear }: Props) {
+export function JourneyMap({ journey, initials, onOpenMilestone, onAddNear, eventType }: Props) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
+  const copy = eventCopyFor(eventType);
   const [width, setWidth] = useState(0);
   const [viewportHeight, setViewportHeight] = useState(0);
   const scrollRef = useRef<ScrollView>(null);
@@ -58,7 +61,7 @@ export function JourneyMap({ journey, initials, onOpenMilestone, onAddNear }: Pr
           onContentSizeChange={centreOnCurrent}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{ height: layout.height, paddingBottom: insets.bottom }}
-          accessibilityLabel="Your journey to the wedding day"
+          accessibilityLabel={copy.mapA11y}
         >
           <Svg width={layout.width} height={layout.height} style={StyleSheet.absoluteFill}>
             <Defs>
@@ -105,7 +108,17 @@ export function JourneyMap({ journey, initials, onOpenMilestone, onAddNear }: Pr
           ))}
 
           {layout.stops.map((stop) => (
-            <MapStopView key={stop.key} stop={stop} labelWidth={labelWidth} weddingDate={journey.weddingDate}>
+            <MapStopView
+              key={stop.key}
+              stop={stop}
+              labelWidth={labelWidth}
+              weddingDate={journey.weddingDate}
+              mapStart={copy.mapStart}
+              mapFinish={copy.mapFinish}
+              mapStartA11y={copy.mapStartA11y}
+              mapStartIcon={copy.mapStartIcon}
+              mapFinishIcon={copy.mapFinishIcon}
+            >
               {stop.node ? (
                 <MapNode
                   node={stop.node}
@@ -127,11 +140,21 @@ function MapStopView({
   stop,
   labelWidth,
   weddingDate,
+  mapStart,
+  mapFinish,
+  mapStartA11y,
+  mapStartIcon,
+  mapFinishIcon,
   children,
 }: {
   stop: MapStop;
   labelWidth: number;
   weddingDate: string | null;
+  mapStart: string;
+  mapFinish: string;
+  mapStartA11y: string;
+  mapStartIcon: 'diamond-outline' | 'sparkles-outline';
+  mapFinishIcon: 'heart' | 'flag' | 'gift';
   children?: React.ReactNode;
 }) {
   const colors = useColors();
@@ -143,8 +166,8 @@ function MapStopView({
         accessible
         accessibilityLabel={
           isFinish
-            ? `Wedding day${weddingDate ? `, ${formatDate(weddingDate, { month: 'long', day: 'numeric', year: 'numeric' })}` : ''}`
-            : 'Engaged, where your journey started'
+            ? `${mapFinish}${weddingDate ? `, ${formatDate(weddingDate, { month: 'long', day: 'numeric', year: 'numeric' })}` : ''}`
+            : mapStartA11y
         }
         style={[styles.landmarkWrap, { left: stop.x - 80, top: stop.y - LANDMARK_SIZE / 2 }]}
       >
@@ -157,10 +180,14 @@ function MapStopView({
             },
           ]}
         >
-          <Ionicons name={isFinish ? 'heart' : 'diamond-outline'} size={30} color={colors.primaryForeground} />
+          <Ionicons
+            name={isFinish ? mapFinishIcon : mapStartIcon}
+            size={30}
+            color={colors.primaryForeground}
+          />
         </View>
         <Text style={[styles.landmarkTitle, { color: colors.primary }]} maxFontSizeMultiplier={1.4}>
-          {isFinish ? 'Wedding day' : 'Engaged'}
+          {isFinish ? mapFinish : mapStart}
         </Text>
         {isFinish && weddingDate ? (
           <Text style={[styles.landmarkDate, { color: colors.mutedForeground }]} maxFontSizeMultiplier={1.4}>

@@ -14,6 +14,7 @@ import { fonts } from '@/constants/colors';
 import { useApi } from '@/hooks/useApi';
 import { useAppSession } from '@/hooks/useAppSession';
 import { OnboardingForm } from '@/components/OnboardingForm';
+import { DemoOnboardingForm } from '@/components/DemoOnboardingForm';
 import { JoinPlanForm } from '@/components/JoinPlanForm';
 import { GeneratingState } from '@/components/GeneratingState';
 import { JourneyScreen } from '@/components/journey/JourneyScreen';
@@ -196,11 +197,18 @@ export default function HomeScreen() {
 
       {/* Content */}
       {state.kind === 'loading' && <GeneratingState />}
-      {state.kind === 'form' && (
-        <OnboardingForm onSubmit={handleFormSubmit} onJoin={() => setState({ kind: 'join' })} />
-      )}
+      {state.kind === 'form' &&
+        (isDemoMode ? (
+          <DemoOnboardingForm onSubmit={handleFormSubmit} onJoin={() => setState({ kind: 'join' })} />
+        ) : (
+          <OnboardingForm onSubmit={handleFormSubmit} onJoin={() => setState({ kind: 'join' })} />
+        ))}
       {state.kind === 'join' && (
-        <JoinPlanForm onJoined={handleFormSubmit} onBack={() => setState({ kind: 'form' })} />
+        <JoinPlanForm
+          onJoined={handleFormSubmit}
+          onBack={() => setState({ kind: 'form' })}
+          eventType={isDemoMode ? 'wedding' : undefined}
+        />
       )}
       {state.kind === 'active' && (
         <JourneyScreen

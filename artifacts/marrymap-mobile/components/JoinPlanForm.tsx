@@ -5,16 +5,20 @@ import * as Haptics from 'expo-haptics';
 import { useColors } from '@/hooks/useColors';
 import { fonts } from '@/constants/colors';
 import { useApi } from '@/hooks/useApi';
+import { eventCopyFor } from '@/lib/demo/eventCopy';
 
 interface Props {
   onJoined: (weddingId: number) => void;
   onBack: () => void;
+  /** Demo-only: softens "partner" wording for non-wedding events. */
+  eventType?: string;
 }
 
-/** The second partner joins the plan with the code the first one shared. */
-export function JoinPlanForm({ onJoined, onBack }: Props) {
+/** The second planner joins the plan with the code the first one shared. */
+export function JoinPlanForm({ onJoined, onBack, eventType }: Props) {
   const colors = useColors();
   const { apiFetch } = useApi();
+  const copy = eventCopyFor(eventType);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -47,13 +51,13 @@ export function JoinPlanForm({ onJoined, onBack }: Props) {
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <Pressable onPress={onBack} accessibilityRole="button" hitSlop={10} style={styles.back}>
         <Ionicons name="chevron-back" size={20} color={colors.accent} />
-        <Text style={[styles.backText, { color: colors.accent }]}>Start our own plan</Text>
+        <Text style={[styles.backText, { color: colors.accent }]}>{copy.joinBack}</Text>
       </Pressable>
 
       <Text style={[styles.eyebrow, { color: colors.accent }]}>Planning together</Text>
-      <Text style={[styles.heading, { color: colors.primary }]}>Join your{'\n'}partner's plan.</Text>
+      <Text style={[styles.heading, { color: colors.primary }]}>{copy.joinHeading}.</Text>
       <Text style={[styles.sub, { color: colors.mutedForeground }]}>
-        Enter the code they shared from the app. You'll see the same journey and can work on it together.
+        {copy.joinSubheading} You'll see the same journey and can work on it together.
       </Text>
 
       <TextInput

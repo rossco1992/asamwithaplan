@@ -25,7 +25,7 @@ export function DemoBanner() {
   return (
     <View style={[styles.bar, { backgroundColor: '#f3eee6', borderBottomColor: colors.border }]}>
       <Text style={[styles.text, { color: colors.mutedForeground }]}>
-        Browser preview · sample data · join code {DEMO_JOIN_CODE}
+        Browser preview · event-type mockup · join code {DEMO_JOIN_CODE}
       </Text>
       <View style={styles.actions}>
         <Pressable

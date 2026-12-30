@@ -5,6 +5,7 @@ import { useColors } from '@/hooks/useColors';
 import { fonts } from '@/constants/colors';
 import type { PlanStatus, WeddingData } from '@/lib/planStatus';
 import { formatLongDate } from '@/lib/journey';
+import { eventCopyFor } from '@/lib/demo/eventCopy';
 import * as Haptics from 'expo-haptics';
 
 const STALL_HINT_MS = 45_000;
@@ -20,6 +21,7 @@ interface Props {
 export function PlanStatusView({ wedding, plan, retrying, onRetry }: Props) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
+  const copy = eventCopyFor(wedding.eventType);
   const [stalled, setStalled] = useState(false);
 
   useEffect(() => {
@@ -38,11 +40,9 @@ export function PlanStatusView({ wedding, plan, retrying, onRetry }: Props) {
   return (
     <View style={s.container}>
       <Text style={s.eyebrow}>Your plan</Text>
-      <Text style={s.city}>{wedding.city}</Text>
+      <Text style={s.city}>{wedding.honoree ? `${wedding.honoree} · ${wedding.city}` : wedding.city}</Text>
       <Text style={s.date}>{dateLabel}</Text>
-      <Text style={s.meta}>
-        {wedding.guestCount} guests · {wedding.style}
-      </Text>
+      <Text style={s.meta}>{copy.guestsMeta(wedding.guestCount, wedding.style)}</Text>
 
       {plan.kind === 'generating' ? (
         <View style={s.card}>

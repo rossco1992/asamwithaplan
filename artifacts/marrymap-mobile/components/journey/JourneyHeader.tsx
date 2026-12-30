@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useColors } from '@/hooks/useColors';
 import { fonts } from '@/constants/colors';
 import { formatDate, type Journey } from '@/lib/journey';
+import { eventCopyFor } from '@/lib/demo/eventCopy';
 
 export type JourneyView = 'map' | 'list' | 'plan';
 
@@ -60,6 +61,8 @@ interface Props {
   /** "RS" once both partners are in; shown on the couple button. */
   coupleInitials: string;
   partnerJoined: boolean;
+  /** Demo-only event kind for copy; production omits this. */
+  eventType?: string;
 }
 
 export function JourneyHeader({
@@ -74,8 +77,10 @@ export function JourneyHeader({
   remindersAvailable,
   coupleInitials,
   partnerJoined,
+  eventType,
 }: Props) {
   const colors = useColors();
+  const copy = eventCopyFor(eventType);
   const { daysToGo, weddingDate, progress } = journey;
 
   let countdown: string;
@@ -83,7 +88,7 @@ export function JourneyHeader({
   else if (daysToGo > 1) countdown = `${daysToGo} days to go`;
   else if (daysToGo === 1) countdown = 'Tomorrow';
   else if (daysToGo === 0) countdown = 'Today is the day';
-  else countdown = 'Married!';
+  else countdown = copy.countdownPast;
 
   return (
     <View style={[styles.wrapper, { borderBottomColor: colors.border, backgroundColor: colors.background }]}>
@@ -93,7 +98,7 @@ export function JourneyHeader({
           style={({ pressed }) => [styles.countdown, pressed && { opacity: 0.7 }]}
           accessibilityRole="button"
           accessibilityLabel={`${countdown}. ${progress.done} of ${progress.total} milestones done.`}
-          accessibilityHint={weddingDate ? 'Change the wedding date' : 'Set the wedding date'}
+          accessibilityHint={weddingDate ? copy.dateHintChange : copy.dateHintSet}
         >
           <Text style={[styles.countdownText, { color: colors.primary }]}>{countdown}</Text>
           <Text style={[styles.meta, { color: colors.mutedForeground }]}>
@@ -151,7 +156,7 @@ export function JourneyHeader({
         <Pressable
           onPress={onOpenCouple}
           accessibilityRole="button"
-          accessibilityLabel={partnerJoined ? 'Your plan together' : 'Invite your partner'}
+          accessibilityLabel={partnerJoined ? 'Your plan together' : copy.inviteCta}
           hitSlop={8}
           style={({ pressed }) => [
             styles.coupleButton,
